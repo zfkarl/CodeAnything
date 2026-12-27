@@ -47,7 +47,7 @@ Both runs start from [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B). Each 
 
 ## 🚀 Installation
 
-Run the commands from the repository root on Linux with Python 3.11. The harness executes model-generated Python and benchmark evaluators in local subprocesses. Use a disposable, isolated environment with restricted network access, no personal files and no mounted credentials. The workspace snapshots and timeouts do not provide a security boundary.
+Use a fresh Python 3.11 environment on Linux. Install TeX Live with TikZ and `standalone`, Poppler (`pdftoppm` and `pdfinfo`) and `unzip`. Use a separate vLLM environment for serving. The harness executes model-generated Python and benchmark evaluators in local subprocesses. Use a disposable, isolated environment with restricted network access, no personal files and no mounted credentials. Workspace snapshots and timeouts do not provide isolation.
 
 ```bash
 git clone https://github.com/zfkarl/CodeAnything.git
@@ -55,9 +55,31 @@ cd CodeAnything
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt huggingface_hub
+appworld install
+python -m pip check
 ```
 
-Install TeX Live with TikZ and `standalone`, Poppler (`pdftoppm` and `pdfinfo`), and the dependencies for your selected benchmark evaluators. Use a separate vLLM environment for model serving.
+Run `appworld install` inside the active environment, then install the official data separately. ChartMimic needs a writable `/dev/shm` for multiprocessing. Run the checks below in the same container that will execute the evaluator.
+
+<details>
+<summary>CadQuery on older Linux distributions</summary>
+
+If pip cannot resolve `cadquery-ocp`, use a newer Linux image with compatible wheels. Avoid downgrading to CadQuery 2.3, which can pass `pip check` without providing `OCP`.
+
+On Linux x86-64 with glibc 2.28, we tested the following fallback. It builds a pinned CadQuery revision with the updated OCP 8 wheel. Python 3.13 is only used to build the wheel. Run these commands in the activated Python 3.11 environment in place of the installation commands above.
+
+```bash
+build_dir=$(mktemp -d)
+git clone https://github.com/CadQuery/cadquery.git "$build_dir/cadquery"
+git -C "$build_dir/cadquery" checkout --detach 5d71e5f8fefd399a12443bba4a87f6506992d7a0
+sed -i 's/cadquery-ocp==8[.]0[.]1[.]1"/cadquery-ocp==8.0.1.2.0"/' "$build_dir/cadquery/setup.py"
+IGNORE_CONDA=1 python3.13 -m pip wheel --no-deps "$build_dir/cadquery" -w "$build_dir/wheels"
+python -m pip install "$build_dir"/wheels/cadquery*.whl -r requirements.txt huggingface_hub
+appworld install
+python -m pip check
+```
+
+</details>
 
 ## 🗂️ Data
 
@@ -75,7 +97,7 @@ Obtain the official files below. Paths are relative to `data/` or the directory 
 | [AppWorld](https://github.com/StonyBrookNLP/appworld) | 168 | Install the official data under `appworld/data/` with `tasks/` and `datasets/`. Evaluation uses `test_normal`. Online training uses `train` and `dev`. |
 | [ScienceAgentBench](https://huggingface.co/datasets/osunlp/ScienceAgentBench) | 36 | Save `scienceagentbench_hf/data/verified-00000-of-00001.parquet` and unpack the official artifacts into `scienceagentbench_artifacts/extracted/benchmark/` with `datasets/` and `eval_programs/`. |
 
-Check the selected IDs and input files without contacting a model. A full check covers 1,415 tasks. To check one benchmark, append `--benchmarks mamo`.
+Validate the selected task IDs, inputs and evaluator dependencies before starting inference. This command makes no model calls. It checks all 1,415 tasks by default. Append `--benchmarks mamo` for a single benchmark. The runtime checks include a CadQuery solid, a shared memory lock and an import of the installed AppWorld apps. They do not grade model outputs.
 
 ```bash
 python evaluate.py --check-data
@@ -108,6 +130,8 @@ export BASE="$PWD/models/Qwen3.5-9B"
 hf download Qwen/Qwen3.5-9B --local-dir "$BASE"
 ```
 
+For small subsets, each rank needs a sample of the same modality. The launchers repeat samples to complete a distributed batch and pad the final gradient accumulation window. If an optional Hub kernel fails during backpropagation, set `USE_HUB_KERNELS=NO` before launching training. Use a separate, clean `HF_HUB_CACHE` if incompatible kernels are already cached.
+
 ### Supervised Fine-Tuning
 
 ```bash
@@ -138,17 +162,20 @@ To train from the released turns without resampling, use `bash train/rl.sh repla
 
 ### Proprietary Models
 
-Configure a trusted HTTPS endpoint that supports streaming OpenAI-compatible Chat Completions, image inputs and the requested model ID. Use the matching endpoint and key for each provider. The endpoint receives task inputs and execution feedback, including simulated AppWorld user details. The following Bash commands read credentials without echoing them or writing them into shell history.
+Use a trusted HTTPS provider that supports streaming, image inputs and the requested model. Enter a base URL ending in `/v1` or the full `/v1/chat/completions` URL for Chat Completions. For the [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses), enter the full URL ending in `/v1/responses`. The client selects the protocol from the URL. The provider receives task inputs and execution feedback, including simulated AppWorld user details.
+
+Run this example in Bash with the matching provider URL and key. The subshell limits the lifetime of the environment variables. Enter the key at the hidden prompt and keep credentials out of URLs and source files.
 
 ```bash
-read -rp "Provider base URL including /v1: " CA_BASE_URL
-read -rsp "Provider key: " CA_API_KEY && echo
-export CA_BASE_URL CA_API_KEY
-python evaluate.py --model gpt-6.2-sol
-unset CA_API_KEY CA_BASE_URL
+(
+  read -rp "Provider URL: " CA_BASE_URL
+  read -rsp "Provider key: " CA_API_KEY && echo
+  export CA_BASE_URL CA_API_KEY
+  python evaluate.py --model gpt-6.2-sol
+)
 ```
 
-For Qwen4-Max, repeat with `--model qwen4-max`. To try a single task, add `--benchmarks mamo --limit 1 --output results/quickstart`.
+For Qwen4-Max, repeat with `--model qwen4-max` and its Chat Completions endpoint. To try one task first, append `--benchmarks mamo --limit 1 --output results/quickstart`.
 
 ### Open-Source Models
 
@@ -163,7 +190,9 @@ unset CA_API_KEY CA_BASE_URL
 python evaluate.py --model CodeAnything-Qwen3.5-9B-SFT
 ```
 
-The local client defaults to `http://127.0.0.1:8000/v1`. Results resume by task ID from `results/<model>.jsonl`. Use a different `--output` directory for each run you want to keep separate.
+If image prompts stall during prefill, try adding `--max-num-batched-tokens 8192` to the vLLM command, subject to available GPU memory.
+
+The local client defaults to `http://127.0.0.1:8000/v1`. Results resume by task ID from `results/<model>.jsonl`. Use a different `--output` directory for each run you want to keep separate. Choose a fresh directory after fixing an evaluator installation, as cached zero scores are also reused.
 
 ## 🙏 Acknowledgments
 

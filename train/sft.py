@@ -360,12 +360,9 @@ def build_epoch_schedule(
     grad_accum: int,
     seed: int,
 ) -> List[Tuple[str, List[int]]]:
-    """Build modality-synchronized, length-bucketed 8-rank micro-batches for one epoch.
+    """Group similar lengths and synchronize the modality across all ranks.
 
-    Guarantees:
-    1. Every global micro-batch has homogeneous modality across all `world_size` ranks (0% VisionBlock deadlock).
-    2. Within each micro-batch, all `world_size` items have similar sequence length (minimizes sync barrier idle).
-    3. Multimodal & text micro-batches are proportionally interleaved so every `grad_accum` window gets >=1 MM batch.
+    When possible, include an image batch in every gradient accumulation window.
     """
     rng = random.Random(seed)
 
@@ -378,7 +375,7 @@ def build_epoch_schedule(
         rem = len(ordered) % world_size
         if rem != 0:
             pad = world_size - rem
-            ordered.extend(ordered[:pad])
+            ordered.extend((ordered * math.ceil(pad / len(ordered)))[:pad])
         groups = [ordered[i : i + world_size] for i in range(0, len(ordered), world_size)]
         rng.shuffle(groups)
         # Shuffle rank assignment within each group
@@ -389,16 +386,19 @@ def build_epoch_schedule(
     mm_groups = _make_groups(mm_meta)
     txt_groups = _make_groups(txt_meta)
 
-    # Interleave proportionally (Bresenham) so every grad_accum window contains >=1 MM batch
+    # Reserve one multimodal group per accumulation window when both modalities
+    # are present. Cycling is necessary when there are very few images.
     total = len(mm_groups) + len(txt_groups)
-    # Trim or pad so total is a clean multiple of grad_accum (every opt step is full grad_accum)
-    if total % grad_accum != 0:
-        need = grad_accum - (total % grad_accum)
-        for k in range(need):
-            if k % 2 == 0 and mm_groups:
-                mm_groups.append(mm_groups[k % len(mm_groups)])
-            elif txt_groups:
-                txt_groups.append(txt_groups[k % len(txt_groups)])
+    windows = math.ceil(total / grad_accum)
+    if mm_groups and grad_accum > 1:
+        windows = max(windows, math.ceil(len(txt_groups) / (grad_accum - 1)))
+        original = len(mm_groups)
+        for k in range(windows - original):
+            mm_groups.append(mm_groups[k % original])
+    need = windows * grad_accum - len(mm_groups) - len(txt_groups)
+    for k in range(need):
+        groups = mm_groups if mm_groups and (k % 2 == 0 or not txt_groups) else txt_groups
+        groups.append(groups[k % len(groups)])
     total = len(mm_groups) + len(txt_groups)
 
     schedule: List[Tuple[str, List[int]]] = []

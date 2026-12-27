@@ -286,7 +286,8 @@ def build_rl_logp_schedule(
         ordered = [idx for idx, _ in sorted(meta, key=lambda x: x[1])]
         rem = len(ordered) % world_size
         if rem != 0:
-            ordered.extend(ordered[: world_size - rem])
+            pad = world_size - rem
+            ordered.extend((ordered * math.ceil(pad / len(ordered)))[:pad])
         for i in range(0, len(ordered), world_size):
             sched.append((mod, ordered[i : i + world_size]))
     return sched
@@ -310,7 +311,8 @@ def build_rl_train_schedule(
         ordered = [idx for idx, _ in noisy]
         rem = len(ordered) % world_size
         if rem != 0:
-            ordered.extend(ordered[: world_size - rem])
+            pad = world_size - rem
+            ordered.extend((ordered * math.ceil(pad / len(ordered)))[:pad])
         groups = [ordered[i : i + world_size] for i in range(0, len(ordered), world_size)]
         rng.shuffle(groups)
         for g in groups:
@@ -458,7 +460,7 @@ def main():
         if rank == 0:
             alloc_gb = torch.cuda.memory_allocated(device) / (1024**3)
             print(
-                f"[rl-grpo][compute_logp] 8-GPU DP ready in {time.time() - t_load:.1f}s | model={args.init_model} | "
+                f"[rl-grpo][compute_logp] {world_size}-GPU DP ready in {time.time() - t_load:.1f}s | model={args.init_model} | "
                 f"rows={len(rows)} (mm={len(mm_meta)} txt={len(txt_meta)}) | gpu0={alloc_gb:.2f}GB",
                 flush=True,
             )

@@ -90,6 +90,45 @@ CACHE = Path(os.environ.get("CA_CACHE", ".cache")).resolve()
 PYTHON = sys.executable
 
 
+def check_runtime(domains):
+    """Check the selected evaluators before requesting any model output."""
+    domains = set(domains)
+    checks = {
+        "chartmimic": (
+            "import colormath.color_objects, dotenv, matplotlib_venn, networkx, squarify; "
+            "import multiprocessing as mp; mp.Lock()",
+            "Install ChartMimic dependencies and check writable shared memory (/dev/shm).",
+        ),
+        "cadtestbench": (
+            "import OCP, cadquery as cq; v = cq.Workplane('XY').box(1,2,3).val().Volume(); "
+            "raise SystemExit(not abs(v - 6) < 1e-6)",
+            "Install compatible CadQuery and OCP wheels (see README).",
+        ),
+        "appworld": ("import appworld.apps.admin.models", "Run appworld install in the active environment."),
+        "scienceagentbench": ("import rasterio, rdkit, Bio", "Install the ScienceAgentBench dependencies."),
+    }
+    if "chartmimic" in domains:
+        repo = REPOS_ROOT / "ChartMimic"
+        tools = repo / "chart2code/utils/evaluator"
+        if not (repo / "eval_configs/global_config.py").is_file() or not all(
+            (tools / f"{name}_evaluator.py").is_file() for name in ("text", "chart_type", "color", "layout")
+        ):
+            raise RuntimeError("Clone the official ChartMimic evaluator into repos/ChartMimic under CA_DATA.")
+    if "datikz" in domains:
+        for tool in ("pdflatex", "pdftoppm", "pdfinfo", "kpsewhich"):
+            if not shutil.which(tool):
+                raise RuntimeError(f"Missing {tool}. Install TeX Live and Poppler for DaTikZ-v3.")
+        for package in ("standalone.cls", "tikz.sty"):
+            if subprocess.run(["kpsewhich", package], capture_output=True).returncode:
+                raise RuntimeError(f"Missing {package}. Install the corresponding TeX Live package.")
+    for domain, (probe, hint) in checks.items():
+        if domain not in domains:
+            continue
+        result = _run_pg([PYTHON, "-c", probe], timeout=90)
+        if result.returncode:
+            raise RuntimeError(f"{domain} runtime check failed. {hint}")
+
+
 def _pick_even(seq: List[Any], k: int) -> List[Any]:
     """Deterministic evenly-spaced selection without modulo wraparound duplicates."""
     if k <= 0 or not seq:
@@ -361,9 +400,10 @@ for name, ev in [
 ]:
     try:
         ev(gen_py, gold_py)
-    except FileNotFoundError:
-        # ChartMimic calls os.remove(PROJECT_PATH/<stem>.pdf) AFTER _calculate_metrics()
-        pass
+    except FileNotFoundError as exc:
+        # ChartMimic can remove a missing PDF after computing the metric.
+        if not str(exc.filename).endswith(".pdf") or not getattr(ev, "metrics", None):
+            raise
     except Exception as exc:
         errors[name] = repr(exc)[:200]
     metrics = getattr(ev, "metrics", {}) or {}
@@ -397,7 +437,7 @@ print("CM_EVAL_JSON:" + json.dumps({"scores": scores, "errors": errors}))
                     eval_errors = payload.get("errors", {})
                     break
             if not low_scores:
-                eval_errors["runner"] = (proc.stderr or proc.stdout or "no output")[-300:]
+                raise RuntimeError("ChartMimic evaluator returned no metrics. Check the evaluator and runtime.")
         finally:
             shutil.rmtree(tmp_eval, ignore_errors=True)
 
@@ -805,14 +845,9 @@ finally:
                     "difficulty": out.get("difficulty"),
                     "exec_err": out.get("exec_err"),
                 }
-        return {
-            "primary_score": 0.0,
-            "success": False,
-            "m_keep": 0.0,
-            "err": (proc.stderr or proc.stdout)[-300:],
-        }
     except Exception as exc:
-        return {"primary_score": 0.0, "success": False, "m_keep": 0.0, "err": repr(exc)[:250]}
+        raise RuntimeError(f"AppWorld evaluation failed ({type(exc).__name__}).") from None
+    raise RuntimeError("AppWorld returned no test results. Check appworld install and the data directory.")
 
 
 # Unified Registry

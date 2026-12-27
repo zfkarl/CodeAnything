@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from statistics import fmean
 
-from codeanything.benchmarks import EVALUATORS, LOADERS
+from codeanything.benchmarks import EVALUATORS, LOADERS, check_runtime
 from codeanything.core.engine import UniversalEngine
 from codeanything.providers.client import OpenAICompatClient
 
@@ -46,6 +46,7 @@ def engine(model):
     )
     effort = "medium" if model == "gpt-6.2-sol" else "low"
     os.environ.pop("CA_API_KEY", None)
+    os.environ.pop("CA_BASE_URL", None)
     return UniversalEngine(client, effort=effort, gate2_effort=effort, contract_effort=effort, t_max=6)
 
 
@@ -55,11 +56,12 @@ def main():
     ap.add_argument("--benchmarks", nargs="+", choices=POOLS, default=list(POOLS))
     ap.add_argument("--limit", type=int, help="First N selected tasks per benchmark")
     ap.add_argument(
-        "--check-data", action="store_true", help="Check task IDs and inputs without model calls"
+        "--check-data", action="store_true", help="Check the runtime, task IDs and inputs without model calls"
     )
     ap.add_argument("--output", type=Path, default=Path("results"))
     args = ap.parse_args()
     solver = None if args.check_data else engine(args.model)
+    check_runtime(POOLS[name][0] for name in args.benchmarks)
     file = args.output / (args.model + ".jsonl")
     saved = {}
     if file.exists() and solver:

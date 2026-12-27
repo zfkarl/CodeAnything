@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from codeanything.benchmarks import PYTHON, load_appworld
+from codeanything.benchmarks import PYTHON, check_runtime, load_appworld
 from codeanything.core.types import Task
 from codeanything.record import TrajectoryRecorderClient, record_rollout
 from codeanything.rewards import evaluate_training_task
@@ -60,6 +60,8 @@ def main():
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     solver = engine("Qwen3.5-9B")
+    with args.tasks.open() as stream:
+        check_runtime(row["domain"] for row in map(json.loads, stream))
     client = TrajectoryRecorderClient(solver.llm, image_dir=args.out / "images")
     solver.llm = client
     records = args.out / "rollouts.jsonl"

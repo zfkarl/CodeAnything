@@ -8,8 +8,14 @@ scikit-image
 scikit-learn
 matplotlib
 seaborn
+colormath
+networkx
+matplotlib-venn
+python-dotenv
+squarify
+rasterio
 pulp
-cadquery
+cadquery>=2.6
 trimesh
 appworld==0.1.3.post1
 rdkit
