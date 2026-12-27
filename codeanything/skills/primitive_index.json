@@ -1,0 +1,321 @@
+[
+  {
+    "name": "ContractReport",
+    "motif_id": "contract_json_collector",
+    "signature": "class ContractReport: .add(cid, scope, severity, passed, detail) | .add_view(path) | .emit()",
+    "docstring": "Collects structured keep/new & hard/soft checks plus diagnostic views and prints canonical CONTRACT_JSON line.",
+    "tags": [
+      "contract",
+      "report",
+      "json",
+      "checks",
+      "keep",
+      "new",
+      "universal"
+    ]
+  },
+  {
+    "name": "check_file_nonempty",
+    "motif_id": "file_existence_size",
+    "signature": "check_file_nonempty(path: str, min_bytes: int = 1) -> tuple[bool, str]",
+    "docstring": "Verify a deliverable file exists and exceeds min_bytes.",
+    "tags": [
+      "file",
+      "artifact",
+      "exists",
+      "output",
+      "universal"
+    ]
+  },
+  {
+    "name": "check_json_answer",
+    "motif_id": "json_answer_schema",
+    "signature": "check_json_answer(path: str = 'answer.json', required_keys: tuple = ('answer',), allowed_values: set | None = None) -> tuple[bool, dict | None, str]",
+    "docstring": "Parse JSON answer file, check required keys and optional allowed discrete options.",
+    "tags": [
+      "json",
+      "answer",
+      "schema",
+      "mcq",
+      "understanding",
+      "evidence"
+    ]
+  },
+  {
+    "name": "ast_check_script",
+    "motif_id": "ast_script_validation",
+    "signature": "ast_check_script(script_path: str = '_action.py', required_symbols: tuple = (), forbidden_substrings: tuple = ()) -> tuple[bool, str]",
+    "docstring": "Parse a Python script via AST (pass '_action.py' to inspect the solver's own script, or a named deliverable like 'solution.py' ONLY if explicitly required) to verify valid syntax, required symbols, and optional forbidden substrings.",
+    "tags": [
+      "ast",
+      "python",
+      "script",
+      "syntax",
+      "self_contained",
+      "replay",
+      "code"
+    ]
+  },
+  {
+    "name": "replay_script_isolated",
+    "motif_id": "isolated_subprocess_replay",
+    "signature": "replay_script_isolated(script_path: str, expected_outputs: tuple = (), timeout_s: int = 35, preserve_input: bool = True) -> tuple[bool, str]",
+    "docstring": "Copy a Python deliverable into a clean temp work directory (preserving read-only ../input if present and preserve_input=True) and replay it to verify self-contained execution.",
+    "tags": [
+      "replay",
+      "subprocess",
+      "isolated",
+      "self_contained",
+      "execution",
+      "script",
+      "code"
+    ]
+  },
+  {
+    "name": "check_numeric_close",
+    "motif_id": "numeric_tolerance_check",
+    "signature": "check_numeric_close(actual: float, expected: float, rtol: float = 1e-3, atol: float = 1e-6) -> tuple[bool, str]",
+    "docstring": "Compare two numerical values with combined relative and absolute tolerances.",
+    "tags": [
+      "numeric",
+      "tolerance",
+      "float",
+      "dimension",
+      "bounds",
+      "math",
+      "geometry"
+    ]
+  },
+  {
+    "name": "diff_protected_map",
+    "motif_id": "protected_state_diff",
+    "signature": "diff_protected_map(before: dict, after: dict, ignore_keys: set = set(), tol: float = 1e-6) -> tuple[bool, float, list]",
+    "docstring": "Verify scope='keep' preservation between before/after key-value state snapshots outside ignore_keys.",
+    "tags": [
+      "keep",
+      "protected",
+      "diff",
+      "invariance",
+      "preservation",
+      "snapshot",
+      "edit"
+    ]
+  },
+  {
+    "name": "check_no_bad_tokens",
+    "motif_id": "non_error_token_scan",
+    "signature": "check_no_bad_tokens(values: iterable, bad_tokens: tuple = ('#REF!','#VALUE!','#NAME?','#DIV/0!','#N/A','#NUM!','NaN','Inf')) -> tuple[bool, list]",
+    "docstring": "Scan a sequence of values or strings for NaN, Inf, or formula/computation error tokens.",
+    "tags": [
+      "error",
+      "nan",
+      "formula",
+      "sanity",
+      "numeric",
+      "table",
+      "data"
+    ]
+  },
+  {
+    "name": "check_png_nonblank",
+    "motif_id": "png_nonblank_extrema",
+    "signature": "check_png_nonblank(path: str, min_size: tuple = (64, 64)) -> tuple[bool, tuple, str]",
+    "docstring": "Verify an image file decodes cleanly, meets minimum resolution, and is not blank/uniform.",
+    "tags": [
+      "image",
+      "png",
+      "visual",
+      "render",
+      "preview",
+      "crop",
+      "chart"
+    ]
+  },
+  {
+    "name": "make_zoom_crop",
+    "motif_id": "pil_zoom_crop_view",
+    "signature": "make_zoom_crop(img_path: str, box: tuple, out_path: str = '_verify_view_1.png', min_side: int = 512) -> str | None",
+    "docstring": "Crop a normalized or pixel ROI box from an image and upscale cleanly for Gate-2 visual inspection.",
+    "tags": [
+      "image",
+      "crop",
+      "zoom",
+      "visual",
+      "diagnostic",
+      "view"
+    ]
+  },
+  {
+    "name": "run_cmd_capture",
+    "motif_id": "subprocess_cmd_helper",
+    "signature": "run_cmd_capture(cmd: list[str], cwd: str | None = None, timeout_s: int = 35) -> tuple[bool, str, str]",
+    "docstring": "Execute an external CLI or verification command cleanly with timeout and captured stdout/stderr.",
+    "tags": [
+      "subprocess",
+      "cli",
+      "command",
+      "recalc",
+      "exec",
+      "universal"
+    ]
+  },
+  {
+    "name": "recalc_table_values",
+    "motif_id": "workbook_value_recalc",
+    "signature": "recalc_table_values(wb_path: str, max_rows: int = 2000, max_cols: int = 100) -> tuple[dict, list]",
+    "docstring": "Headlessly recalculate formulas via soffice into a temp copy and return pure cell values {(sheet, coord): val} plus any error tokens (never compares formatting StyleProxy objects).",
+    "tags": [
+      "xlsx",
+      "workbook",
+      "sheet",
+      "cell",
+      "formula",
+      "recalc",
+      "table",
+      "keep",
+      "edit"
+    ]
+  },
+  {
+    "name": "audit_workbook_edit",
+    "motif_id": "workbook_value_recalc",
+    "signature": "audit_workbook_edit(before_path: str, after_path: str, ignore_keys=(), max_rows: int = 2000, max_cols: int = 100) -> dict",
+    "docstring": "Bug-proof workbook diff: headlessly recalculates before/after workbooks and returns dict with keys ok_no_new_errors, new_errors (after minus pre-existing before errors), protected_ok, protected_rate, protected_changed (ignoring pre-existing error fixes & locale month-name drift), before_vals, after_vals, and changed_cells.",
+    "tags": [
+      "xlsx",
+      "workbook",
+      "sheet",
+      "cell",
+      "formula",
+      "recalc",
+      "table",
+      "keep",
+      "edit",
+      "diff"
+    ]
+  },
+  {
+    "name": "audit_mesh_geometry",
+    "motif_id": "mesh_geometry_audit",
+    "signature": "audit_mesh_geometry(mesh_path: str, out_png: str = '_verify_view_1.png') -> tuple[bool, dict, str]",
+    "docstring": "Inspect a 3D mesh file (.stl/.obj) returning exact bbox extents, volume, surface area, watertightness, component count, and rendering a clean 4-view orthographic/isometric PNG.",
+    "tags": [
+      "mesh",
+      "stl",
+      "3d",
+      "geometry",
+      "bbox",
+      "volume",
+      "watertight",
+      "render",
+      "solid"
+    ]
+  },
+  {
+    "name": "compare_image_metrics",
+    "motif_id": "image_similarity_metrics",
+    "signature": "compare_image_metrics(ref_path: str, cand_path: str) -> tuple[bool, dict, str]",
+    "docstring": "Compute deterministic visual similarity (SSIM, RGB histogram correlation, aspect-ratio match) between two images.",
+    "tags": [
+      "image",
+      "ssim",
+      "visual",
+      "compare",
+      "color",
+      "chart",
+      "render"
+    ]
+  },
+  {
+    "name": "make_visual_diff_panel",
+    "motif_id": "visual_diff_panel",
+    "signature": "make_visual_diff_panel(ref_path: str, cand_path: str, out_path: str = '_verify_view_1.png') -> str | None",
+    "docstring": "Render a clean 3-panel [Reference | Candidate | 3x Amplified AbsDiff] PNG for localized perceptual inspection.",
+    "tags": [
+      "image",
+      "diff",
+      "visual",
+      "compare",
+      "view",
+      "diagnostic"
+    ]
+  },
+  {
+    "name": "audit_document_pages",
+    "motif_id": "document_page_audit",
+    "signature": "audit_document_pages(path, out_png='_verify_view_1.png', max_pages=9, dpi=120)",
+    "docstring": "Compile (.pptx/.docx via soffice, .tex via pdflatex/xelatex) and rasterize PDF pages via pdftoppm; returns (ok, info_dict, msg) with page_count, blank_pages, nonblank_ratios, extracted_text, and labeled Page Contact-Sheet PNG.",
+    "tags": [
+      "document",
+      "pdf",
+      "pptx",
+      "latex",
+      "slides",
+      "pages",
+      "render",
+      "visual"
+    ]
+  },
+  {
+    "name": "audit_svg_diagram",
+    "motif_id": "svg_vector_audit",
+    "signature": "audit_svg_diagram(path, out_png='_verify_view_1.png', output_width=1400)",
+    "docstring": "Validate XML syntax, viewBox, shape/text counts of an SVG diagram and rasterize it via CairoSVG to a PNG; returns (ok, info_dict, msg).",
+    "tags": [
+      "svg",
+      "vector",
+      "diagram",
+      "xml",
+      "render",
+      "visual"
+    ]
+  },
+  {
+    "name": "audit_video_filmstrip",
+    "motif_id": "video_filmstrip_audit",
+    "signature": "audit_video_filmstrip(path, out_png='_verify_view_1.png', num_frames=6)",
+    "docstring": "Inspect MP4/GIF animation resolution, FPS, duration, and temporal inter-frame motion energy, rendering a 2x3 Timestamped Keyframe Filmstrip PNG; returns (ok, info_dict, msg).",
+    "tags": [
+      "video",
+      "animation",
+      "mp4",
+      "gif",
+      "frames",
+      "filmstrip",
+      "render",
+      "visual"
+    ]
+  },
+  {
+    "name": "audit_audio_signal",
+    "motif_id": "audio_dsp_audit",
+    "signature": "audit_audio_signal(path, out_png='_verify_view_1.png')",
+    "docstring": "Inspect WAV audio sample_rate, channels, duration_s, peak_amp, clipped_ratio, rms_dbfs, and dominant FFT peaks, rendering a 2-panel Waveform + STFT Spectrogram PNG; returns (ok, info_dict, msg).",
+    "tags": [
+      "audio",
+      "wav",
+      "dsp",
+      "signal",
+      "spectrogram",
+      "fft",
+      "render",
+      "visual"
+    ]
+  },
+  {
+    "name": "audit_html_webpage",
+    "motif_id": "html_webpage_audit",
+    "signature": "audit_html_webpage(path, out_png='_verify_view_1.png', viewport_width=1280, viewport_height=900)",
+    "docstring": "Render a self-contained HTML/CSS webpage in headless Chromium (Playwright), inspect DOM element/text/image stats, and save a full-page PNG screenshot; returns (ok, info_dict, msg).",
+    "tags": [
+      "html",
+      "web",
+      "css",
+      "ui",
+      "dom",
+      "render",
+      "visual",
+      "image"
+    ]
+  }
+]

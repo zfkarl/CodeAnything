@@ -1,0 +1,16 @@
+requests
+pillow
+numpy
+pandas
+pyarrow
+scipy
+scikit-image
+scikit-learn
+matplotlib
+seaborn
+pulp
+cadquery
+trimesh
+appworld==0.1.3.post1
+rdkit
+biopython
